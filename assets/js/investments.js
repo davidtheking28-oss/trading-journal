@@ -660,11 +660,14 @@ function invPositionSize(o) {
 
   // Without a rate a ₪ portfolio cannot be sized at all. Falling back to some
   // default rate would silently place the order off an invented number.
-  if (inShekels && !fxRate) return { ...nil, error: 'no-fx' };
+  if (inShekels && (!(fxRate > 0) || !Number.isFinite(fxRate))) return { ...nil, error: 'no-fx' };
   // Not just `!price`: the number input does not enforce min="0", and a negative
   // price produced negative share counts with a positive dollar position, while
   // a non-finite one rendered "NaN מניות".
   if (!(price > 0) || !Number.isFinite(price)) return { ...nil, error: 'no-price' };
+  if (portfolioValue < 0 || pct < 0 || !Number.isFinite(portfolioValue) || !Number.isFinite(pct)) {
+    return { ...nil, error: 'invalid-budget' };
+  }
 
   const amountLocal = portfolioValue * pct / 100;
   const amountUsd   = inShekels ? amountLocal / fxRate : amountLocal;
@@ -791,7 +794,7 @@ function invRecalc() {
       if (pnlAmt !== null) {
         const sign = pnlAmt >= 0 ? '+' : '';
         pnlEl.textContent = pnlMode === 'amount'
-          ? `${sign}${cur}${Math.abs(pnlAmt).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`
+          ? `${pnlAmt < 0 ? '-' : sign}${cur}${Math.abs(pnlAmt).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`
           : `${sign}${pnlPct.toFixed(2)}%`;
         pnlEl.style.color = pnlAmt >= 0 ? 'var(--green)' : 'var(--red)';
         pnlEl.style.fontWeight = '700';
@@ -934,7 +937,7 @@ function invRecalc() {
     if (totalUnrealizedPnL !== null) {
       const sign = totalUnrealizedPnL >= 0 ? '+' : '';
       const pct  = pnlCost > 0 ? (totalUnrealizedPnL / pnlCost * 100).toFixed(1) : null;
-      pnlEl2.textContent = `${sign}${cur}${Math.abs(totalUnrealizedPnL).toLocaleString('en-US',{maximumFractionDigits:0})}${pct !== null ? ` (${sign}${pct}%)` : ''}`;
+      pnlEl2.textContent = `${totalUnrealizedPnL < 0 ? '-' : sign}${cur}${Math.abs(totalUnrealizedPnL).toLocaleString('en-US',{maximumFractionDigits:0})}${pct !== null ? ` (${sign}${pct}%)` : ''}`;
       pnlEl2.classList.remove('pnl-pos', 'pnl-neg');
       pnlEl2.classList.add(totalUnrealizedPnL >= 0 ? 'pnl-pos' : 'pnl-neg');
     } else { pnlEl2.textContent = '—'; pnlEl2.classList.remove('pnl-pos', 'pnl-neg'); }
@@ -1150,6 +1153,10 @@ function invSizerInputs() {
 // disagree about what the same numbers mean.
 function invSizerPaint(out, inp) {
   const r = invPositionSize(inp);
+  if (r.error === 'invalid-budget') {
+    out.innerHTML = '<span style="color:var(--red)">יש להזין שווי תיק ואחוז הקצאה תקינים, שאינם שליליים.</span>';
+    return r;
+  }
   if (r.error === 'no-fx') {
     // Deliberately no number: sizing a real order off a guessed rate is worse
     // than showing nothing.
@@ -1172,7 +1179,7 @@ function invSizerPaint(out, inp) {
       <b style="color:var(--accent);font-size:15px">${r.shares}</b> מניות</div>
     <div class="sensitive">גודל בפועל $${r.positionUsd.toLocaleString('en-US',{maximumFractionDigits:0})}${
       r.actualPct !== null ? ` · <b>${r.actualPct.toFixed(1)}%</b> מהתיק בפועל` : ''}</div>
-    ${r.riskUsd !== null ? `<div class="sensitive">סיכון סטופ $${r.riskUsd.toLocaleString('en-US',{maximumFractionDigits:0})} · ${r.riskPct.toFixed(2)}% מהתיק · סטופ ב-$${fmtPrice(inp.stop)}</div>` : ''}
+    ${r.riskUsd !== null ? `<div class="sensitive">סיכון סטופ $${r.riskUsd.toLocaleString('en-US',{maximumFractionDigits:0})}${r.riskPct !== null ? ` · ${r.riskPct.toFixed(2)}% מהתיק` : ''} · סטופ ב-$${fmtPrice(inp.stop)}</div>` : ''}
     <div>${cap('יעד קטגוריה', r.withinTarget, `נשאר $${r.catRoomUsd.toLocaleString('en-US',{maximumFractionDigits:0})} · עד ${r.maxSharesByTarget} מניות`)}</div>
     <div>${cap('מזומן פנוי', r.withinCash, `$${inp.cashUsd.toLocaleString('en-US',{maximumFractionDigits:0})} · עד ${r.maxSharesByCash} מניות`)}</div>`;
   applyPrivacy();
@@ -1458,7 +1465,11 @@ function invToggleBuyRow(i) {
   document.getElementById('inv-sz-stop').value = '';
   document.getElementById('inv-pos-price').value = currentPrice || '';
   ['inv-sz-portfolio','inv-sz-pct','inv-sz-stop','inv-pos-price'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.oninput = invSizerRender;
+    const el = document.getElementById(id);
+    if (el) el.oninput = () => {
+      if (id === 'inv-pos-price') updatePreview();
+      invSizerRender();
+    };
   });
   document.getElementById('inv-sz-currency').onchange = () => { invFxRefresh().then(invSizerRender); invSizerRender(); };
   invFxRefresh().then(invSizerRender);
@@ -1680,7 +1691,9 @@ function invUpdateDonut(byCat, portfolioTotal, cash = 0) {
 function invAddDeposit() {
   const month    = document.getElementById('inv-dep-month')?.value;
   const amount   = +(document.getElementById('inv-dep-amount')?.value) || 0;
-  if (!month || !amount) { toast('Enter month and amount', 'error'); return; }
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month || '') || !(amount > 0) || !Number.isFinite(amount)) {
+    toast('יש לבחור חודש ולהזין סכום הפקדה חיובי', 'error'); return;
+  }
   // Read holdings from the DOM (precise) — never from stale localStorage.
   const data = invGetCurrentData();
   if (!data.deposits) data.deposits = [];
@@ -1736,14 +1749,15 @@ function invRenderDeposits(deposits = [], totalCurrentValue = 0) {
   const cur = invGetCurrency();
   if (totalEl) totalEl.textContent = cur + totalDeposited.toLocaleString('en-US', { maximumFractionDigits: 0 });
   if (pnlEl) {
-    if (totalCurrentValue > 0 && totalDeposited) {
+    const portfolioNow = invParseTotal(document.getElementById('inv-portfolio-total')?.value);
+    if ((portfolioNow > 0 || totalCurrentValue > 0) && totalDeposited > 0) {
       // Deposits fund cash as well as holdings, so measuring them against the
       // value of the holdings alone booked every uninvested shekel as a loss.
-      const portfolioNow = (+String(document.getElementById('inv-portfolio-total')?.value || '')
-                              .replace(/[^\d.]/g, '')) || totalCurrentValue;
-      const pnl    = Math.max(portfolioNow, totalCurrentValue) - totalDeposited;
+      // The entered total is account equity (including cash and liabilities).
+      // Holdings may exceed equity on margin; taking the maximum invents gains.
+      const pnl    = (portfolioNow || totalCurrentValue) - totalDeposited;
       const pnlPct = (pnl / totalDeposited * 100).toFixed(1);
-      pnlEl.textContent = (pnl >= 0 ? '+' : '') + cur + Math.abs(pnl).toLocaleString('en-US', { maximumFractionDigits: 0 }) + ` (${pnl >= 0 ? '+' : ''}${pnlPct}%)`;
+      pnlEl.textContent = (pnl >= 0 ? '+' : '-') + cur + Math.abs(pnl).toLocaleString('en-US', { maximumFractionDigits: 0 }) + ` (${pnl >= 0 ? '+' : ''}${pnlPct}%)`;
       pnlEl.style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
     } else {
       pnlEl.textContent = '—';

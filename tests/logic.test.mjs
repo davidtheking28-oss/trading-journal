@@ -1545,6 +1545,13 @@ describe('invTrancheRisk — loss at the stop, per entry', () => {
 });
 
 describe('invPositionSize — hostile price input', () => {
+  test('invalid budgets and exchange rates cannot produce share quantities', () => {
+    for (const overrides of [{portfolioValue:-100}, {portfolioValue:Infinity}, {pctOfPortfolio:-10}, {pctOfPortfolio:Infinity}, {fxRate:-3}, {fxRate:Infinity}]) {
+      const r = sizing(overrides);
+      assert.equal(r.shares, null, JSON.stringify(overrides));
+      assert.ok(r.error);
+    }
+  });
   test('a negative price is refused, not turned into negative shares', () => {
     // min="0" on the input is not enforced. Unguarded this produced shares:-200
     // with a positive $10,000 position, and suggestedShares then exceeded two caps.
@@ -2738,6 +2745,27 @@ describe('_fetchAllTrades — journals longer than one PostgREST page', () => {
     const r = await _fetchAllTrades('u'); delete globalThis._sb;
     assert.equal(r.data, null);
     assert.equal(r.error.message, 'boom');
+  });
+});
+
+describe('investment deposit return display', () => {
+  function render(total, holdings, deposited) {
+    const elements = { 'dep-list': {}, 'dep-total-val': {}, 'dep-pnl-val': { style: {} }, 'inv-portfolio-total': { value: String(total) } };
+    const ctx = { document: { getElementById: id => elements[id] }, invGetCurrency: () => '$', t: s => s };
+    vm.createContext(ctx);
+    vm.runInContext(extractFunction('invParseTotal'), ctx);
+    vm.runInContext(extractFunction('invRenderDeposits'), ctx);
+    ctx.invRenderDeposits([{ month: '2026-01', amount: deposited }], holdings);
+    return elements['dep-pnl-val'].textContent;
+  }
+  test('loss has a minus sign on both amount and percentage', () => {
+    assert.equal(render(900, 700, 1000), '-$100 (-10.0%)');
+  });
+  test('cash-only portfolios still have a return', () => {
+    assert.equal(render(1100, 0, 1000), '+$100 (+10.0%)');
+  });
+  test('holdings exceeding equity do not replace the entered account equity', () => {
+    assert.equal(render(900, 1200, 1000), '-$100 (-10.0%)');
   });
 });
 

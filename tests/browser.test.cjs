@@ -636,6 +636,53 @@ test('desktop tabs render empty and representative data in both themes', async t
   }
 });
 
+test('investment duplicate merge refreshes row totals and buy preview follows price edits', async t => {
+  const page = await open(t); await login(page); await investments(page);
+  await page.evaluate(() => {
+    invRenderRows([
+      {symbol:'AAA',entryShares:1,entryPrice:100,currentPrice:100},
+      {symbol:'AAA',entryShares:2,entryPrice:100,currentPrice:100},
+      {symbol:'BBB',entryShares:3,entryPrice:300,currentPrice:300}
+    ]);
+    invRecalc(); invAutoSave();
+  });
+  await page.waitForFunction(() => document.querySelectorAll('#inv-tbody tr[data-idx]').length === 2);
+  assert.equal(await page.locator('#inv-val-1').textContent(), '$900.00');
+  await page.evaluate(() => invToggleBuyRow(0));
+  await page.locator('#inv-pos-qty').fill('1');
+  await page.locator('#inv-pos-price').fill('200');
+  assert.match(await page.locator('#inv-pos-result').textContent(), /125\.00/);
+});
+
+test('investment calculator handles missing equity and rejects negative deposits', async t => {
+  const page = await open(t); await login(page); await investments(page);
+  const result = await page.evaluate(() => {
+    const before = JSON.stringify(invGetCurrentData().deposits);
+    document.getElementById('inv-dep-month').value = '2026-11';
+    document.getElementById('inv-dep-amount').value = '-100';
+    invAddDeposit();
+    const out = document.createElement('div');
+    invSizerPaint(out, {price:100,portfolioValue:1000,pctOfPortfolio:10,portfolioCurrency:'$',portfolioTotalUsd:0,cashUsd:0,catTargetFrac:0,catCostUsd:0,stop:90});
+    return { unchanged: before === JSON.stringify(invGetCurrentData().deposits), text: out.textContent };
+  });
+  assert.equal(result.unchanged, true);
+  assert.match(result.text, /סיכון סטופ/);
+  assert.doesNotMatch(result.text, /NaN|Infinity|null/);
+});
+
+test('investment losses keep their sign in amounts and percentages', async t => {
+  const page = await open(t); await login(page); await investments(page);
+  await page.evaluate(() => {
+    invRenderRows([{symbol:'TEST',entryShares:10,entryPrice:100,currentPrice:90,cat:'blue'}]);
+    localStorage.setItem('inv_pnl_mode','amount');
+    invRecalc();
+  });
+  assert.equal(await page.locator('#inv-pnl-0').textContent(), '-$100.00');
+  assert.equal(await page.locator('#inv-sum-pnl').textContent(), '-$100 (-10.0%)');
+  await page.evaluate(() => { localStorage.setItem('inv_pnl_mode','percent'); invRecalc(); });
+  assert.equal(await page.locator('#inv-pnl-0').textContent(), '-10.00%');
+});
+
 test('a holding at its stop is marked in the table and announced once', async t => {
   const page = await open(t); await login(page); await investments(page);
   const row = page.locator('#inv-tbody tr[data-idx]').first();
