@@ -2487,6 +2487,7 @@ describe('_tradeFromScreener — prefill a new trade from the screener chart', (
     const s = k => _tradeFromScreener({ symbol: 'ABC', price: 10, setup: k }).setup;
     assert.equal(s('vcp'), 'vcp');
     assert.equal(s('cleanbase'), 'vcp');
+    assert.equal(s('stage2'), 'breakout');
     assert.equal(s('power'), 'powerplay');
     assert.equal(s('sepa'), 'breakout');
     assert.equal(s('qulla'), 'breakout');

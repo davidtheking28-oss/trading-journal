@@ -752,11 +752,12 @@ function _todayLocalISO() {
 // this has no row for a real reason, not because the user skipped it, so it
 // must not read as a miss.
 const SCREENER_TRACKING_START = '2026-09-16';
-// Matches the screener's SCREENERS keys (sepa/power/vcp/cleanbase/qulla/
+// Matches the screener's SCREENERS keys (sepa/power/vcp/cleanbase/stage2/qulla/
 // finviz/winners/growth/commodities) — update if that repo adds or removes a
 // screener type. cleanbase added 2026-09-26 (VCP + weak down-candles);
 // winners added 2026-10-15 (year +100%, near the 50-day high, beta > 1).
-const SCREENER_TYPE_COUNT = 9;
+// stage2 added 2026-12-16 (150-day average turning up out of a 7-week base).
+const SCREENER_TYPE_COUNT = 10;
 const SCREENER_HALF_THRESHOLD = Math.ceil(SCREENER_TYPE_COUNT / 2);
 async function logScreenerTypeVisit(key) {
   if (!_currentUser) return;
@@ -903,7 +904,7 @@ window.addEventListener('message', (e) => {
 function _tradeFromScreener(d) {
   const symbol = typeof d?.symbol === 'string' ? d.symbol : '';
   if (!/^[A-Z0-9.\-]{1,12}$/.test(symbol)) return null;
-  const setups = { vcp: 'vcp', cleanbase: 'vcp', power: 'powerplay', sepa: 'breakout', qulla: 'breakout' };
+  const setups = { vcp: 'vcp', cleanbase: 'vcp', power: 'powerplay', sepa: 'breakout', qulla: 'breakout', stage2: 'breakout' };
   const price = typeof d.price === 'number' && d.price > 0 ? d.price : null;
   return { symbol, price, setup: setups[d.setup] || '' };
 }
