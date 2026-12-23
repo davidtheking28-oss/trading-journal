@@ -1762,7 +1762,7 @@ function renderCalendar(type) {
     </div>
     <button class="cal-nav-btn" onclick="calNavNext('${navType}')" title="חודש הבא" aria-label="חודש הבא"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
   </div>
-  <div class="cal-scroll"><div class="cal-grid">`;
+  <div class="cal-scroll" tabindex="0" role="region" aria-label="לוח שנה"><div class="cal-grid">`;
 
   // Header row — days first, week-sum last (RTL: WeekSum appears leftmost)
   DAY_HDRS_ORDER.forEach((h,i) => {

@@ -2815,3 +2815,15 @@ describe('invBuyInto — adding from the calculator', () => {
     }
   });
 });
+
+describe('accessibility guards found by axe after login', () => {
+  const dashHtml = readFileSync(new URL('../dashboard.html', import.meta.url), 'utf8');
+  const dashJs = readFileSync(new URL('../assets/js/dashboard.js', import.meta.url), 'utf8');
+  test('the calendar scroll area can be reached with the keyboard', () => {
+    assert.match(dashJs, /<div class="cal-scroll" tabindex="0" role="region" aria-label="[^"]+">/);
+  });
+  test('the portfolio picker has no aria-label that differs from its visible text', () => {
+    const btn = dashHtml.match(/<button[^>]*toggleScopeDD\('inv-portfolio-dd'\)[^>]*>/)[0];
+    assert.doesNotMatch(btn, /aria-label=/);
+  });
+});
