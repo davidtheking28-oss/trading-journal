@@ -2,7 +2,7 @@
   const control = window.__test = { delay: 0, calls: [] };
   const db = window.__testDB = {
     personal_experiments: JSON.parse(sessionStorage.getItem('test-lab-experiments') || '[]'),
-    legal_acceptances: ['user-a','user-b'].map(user_id => ({user_id,terms_version:'2026-10-12',privacy_version:'2026-10-12',accepted_at:'2026-10-12T00:00:00Z'})),
+    legal_acceptances: ['user-a','user-b'].map(user_id => ({user_id,terms_version:'2026-12-23',privacy_version:'2026-12-23',accepted_at:'2026-12-23T00:00:00Z'})),
     portfolios: [
       { id: 'portfolio-a', user_id: 'user-a', name: 'תיק א', is_default: true },
       { id: 'portfolio-b', user_id: 'user-a', name: 'תיק ב', is_default: false },

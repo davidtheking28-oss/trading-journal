@@ -12,7 +12,7 @@ begin
  perform set_config('request.jwt.claims',jsonb_build_object('sub',denied_id,'role','authenticated')::text,true);
  if public.journal_access_allowed() then raise exception 'Unknown member admitted';end if;
  begin
-  perform public.accept_legal_documents('2026-10-12','2026-10-12',true);
+  perform public.accept_legal_documents('2026-12-23','2026-12-23',true);
   raise exception 'Definer write unexpectedly admitted';
  exception when insufficient_privilege then null;
  end;

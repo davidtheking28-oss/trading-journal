@@ -92,7 +92,7 @@ window.fetch = _fetchWithSessionRecovery;
 // AUTH
 // ─────────────────────────────────────────────
 let _authMode = 'login';
-const LEGAL_DOCUMENT_VERSION = '2026-10-12';
+const LEGAL_DOCUMENT_VERSION = '2026-12-23';
 let _legalPrompt = null;
 let _legalReadyUserId = null;
 
