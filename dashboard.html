@@ -6648,7 +6648,7 @@ html[data-theme="light"] #app .num-green, html[data-theme="light"] #app .donut-s
         <input type="date" id="scr-lookup-date" class="form-control" style="padding:3px 8px;width:auto" onchange="lookupScreenerVisit(this.value)">
         <span id="scr-lookup-result" role="status"></span>
       </div>
-      <div style="position:relative">
+      <div id="screener-frame-wrap" style="position:relative">
         <iframe id="screener-frame" title="מסנן מניות SEPA" data-release="__APP_VERSION__"
           style="width:100%;height:calc(100vh - 130px);min-height:520px;border:none;display:block;background:#101013"
           onload="window._onScreenerLoad&&_onScreenerLoad()"></iframe>
@@ -6670,6 +6670,10 @@ html[data-theme="light"] #app .num-green, html[data-theme="light"] #app .donut-s
       @keyframes scr-spin{to{transform:rotate(360deg)}}
       .scr-lookup{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 4px;margin-bottom:6px;font-size:12px;color:var(--text2)}
       .scr-lookup #scr-lookup-result{font-weight:600;font-variant-numeric:tabular-nums}
+      main:has(#tab-screener.active){display:flex;flex-direction:column;overflow-y:hidden;padding-bottom:0}
+      #tab-screener.active{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+      #tab-screener.active #screener-frame-wrap{flex:1 1 auto;min-height:520px}
+      #tab-screener.active #screener-frame{height:100%}
     </style>
 
     <div id="tab-investments" class="tab-content">
