@@ -60,6 +60,15 @@ async function _getToken() {
 // force one session refresh and retry with the fresh token before the caller sees
 // the error. Covers every edge-function fetch site centrally. Other fetches pass through.
 const _origFetch = window.fetch.bind(window);
+// The database is in Tokyo and an edge function runs near the visitor, so each of
+// the three or four database reads these functions make crossed the world. Next to
+// the database only the answer does. Not for functions that call a broker: Bybit and
+// IBKR judge the caller by country.
+const _NEAR_DB = /\/functions\/v1\/(finnhub|personal-stem|theme-tracker)(?=\?|$)/;
+function _nearDatabase(input) {
+  if (typeof input !== 'string' || !_NEAR_DB.test(input)) return input;
+  return input + (input.includes('?') ? '&' : '?') + 'forceFunctionRegion=ap-northeast-1';
+}
 async function _fetchWithSessionRecovery(input, init) {
   const user = _currentUser;
   const originalSession = _currentSession;
@@ -86,7 +95,7 @@ async function _fetchWithSessionRecovery(input, init) {
     return res;
   }
 }
-window.fetch = _fetchWithSessionRecovery;
+window.fetch = (input, init) => _fetchWithSessionRecovery(_nearDatabase(input), init);
 
 // ─────────────────────────────────────────────
 // AUTH
@@ -103,13 +112,16 @@ function _closeLegalPrompt() {
   _legalPrompt = null;
 }
 
-async function requireLegalAcceptance(user) {
-  let data, error;
+async function _readLegalAcceptance(user) {
   try {
-    ({ data, error } = await _sb.from('legal_acceptances').select('accepted_at')
+    return await _sb.from('legal_acceptances').select('accepted_at')
       .eq('user_id', user.id).eq('terms_version', LEGAL_DOCUMENT_VERSION)
-      .eq('privacy_version', LEGAL_DOCUMENT_VERSION).maybeSingle());
-  } catch { error = true; }
+      .eq('privacy_version', LEGAL_DOCUMENT_VERSION).maybeSingle();
+  } catch { return { error: true }; }
+}
+
+async function requireLegalAcceptance(user, reading = _readLegalAcceptance(user)) {
+  const { data, error } = await reading;
   if (_currentUser?.id !== user.id) return false;
   if (!error && data?.accepted_at) return true;
   if (_legalPrompt?.userId === user.id) return _legalPrompt.promise;
@@ -454,6 +466,9 @@ async function _onAuthSuccess(user) {
   document.getElementById('app').inert = true;
   // Membership is server-managed, not editable Auth metadata. Never sign out a
   // denied shared-Auth user: their advisor-platform session must remain usable.
+  // Read together with the legal acknowledgement: each round trip is ~0.3s. Journal
+  // data still waits for both answers.
+  const legalReading = _readLegalAcceptance(user);
   let membership;
   try { membership=await _sb.rpc('journal_access_allowed'); }
   catch { membership={error:true}; }
@@ -465,7 +480,7 @@ async function _onAuthSuccess(user) {
       : (_lang==='he'?'היומן פתוח למשתמשים קיימים בלבד. לחשבון זה אין גישה ליומן.':'The journal is open to existing members only. This account does not have journal access.'),'error');
     return;
   }
-  if (!await requireLegalAcceptance(user) || _currentUser?.id !== user.id) return;
+  if (!await requireLegalAcceptance(user, legalReading) || _currentUser?.id !== user.id) return;
   _legalReadyUserId = user.id;
   document.getElementById('app').inert = false;
   const _displayName = user.user_metadata?.full_name || user.email?.split('@')[0] || 'ChartRoom';

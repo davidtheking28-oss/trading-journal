@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.39.3';
 import { resolveQuote, yahooHistoricalClose } from '../_shared/quote.ts';
 import { serveCached } from '../_shared/swr.ts';
+import { tickersOnly } from '../_shared/tickers.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': 'https://davidtheking28-oss.github.io',
@@ -26,16 +27,13 @@ serve(async (req: Request) => {
   }
   // The project's Auth is shared with other apps; only journal members may spend the shared
   // data-source quota (the database already enforces the same list).
-  const { data: isMember } = await supabase.rpc('journal_access_allowed');
+  const [{ data: isMember }, { data: settings }] = await Promise.all([
+    supabase.rpc('journal_access_allowed'),
+    supabase.from('user_settings').select('finnhub_key').eq('user_id', user.id).single(),
+  ]);
   if (isMember !== true) {
     return new Response(JSON.stringify({ error: 'Journal access is limited to existing members' }), { status: 403, headers: { ...CORS, 'Content-Type': 'application/json' } });
   }
-
-  const { data: settings } = await supabase
-    .from('user_settings')
-    .select('finnhub_key')
-    .eq('user_id', user.id)
-    .single();
 
   const userKey = (settings?.finnhub_key && /^[A-Za-z0-9_]{10,40}$/.test(settings.finnhub_key))
     ? settings.finnhub_key
@@ -139,11 +137,12 @@ serve(async (req: Request) => {
   // already goes through resolveQuote (its own retry+Yahoo fallback, no
   // caching — it's meant to be live).
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const cacheKey = `fh:${path}:${symbol}:${exchange}:${metric}:${freq}`;
+  const cacheKey = `fh:${path === 'stock/symbol' ? 'tickers' : path}:${symbol}:${exchange}:${metric}:${freq}`;
   const fetchFresh = async () => {
     const upstream = await fetch(finnhubUrl, { headers: { 'User-Agent': 'trading-journal/2.0' } });
     if (!upstream.ok) return null;
-    const data = await upstream.text();
+    const text = await upstream.text();
+    const data = path === 'stock/symbol' ? tickersOnly(text) : text;
     await admin.from('market_cache').upsert({ cache_key: cacheKey, payload: data, refreshed_at: new Date().toISOString() });
     return data;
   };

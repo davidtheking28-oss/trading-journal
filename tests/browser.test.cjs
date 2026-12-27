@@ -702,7 +702,7 @@ test('a holding at its stop is marked in the table and announced once', async t 
 test('Market Pulse refetches the moment the tab becomes visible again (tablet wake-up)', async t => {
   const page = await open(t); await login(page);
   let calls = 0;
-  await page.route('**/functions/v1/theme-tracker', route => { calls++; route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ts: Date.now(), indices: [], themes: [{ name: 'Tech', ticker: 'XLK', today: calls, w1: 1, m1: 1, m3: 1, ytd: 1 }] }) }); });
+  await page.route('**/functions/v1/theme-tracker**', route => { calls++; route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ts: Date.now(), indices: [], themes: [{ name: 'Tech', ticker: 'XLK', today: calls, w1: 1, m1: 1, m3: 1, ytd: 1 }] }) }); });
   await page.evaluate(() => switchTab('themes'));
   await page.waitForFunction(() => document.querySelector('#tt-grid .tt-row'));
   const first = calls;
@@ -1137,7 +1137,7 @@ test('large trade journals paginate rows while keeping full summaries and search
 test('Market Pulse says so when "Today" is still the previous session, and stays quiet once the session is live', async t => {
   const page = await open(t); await login(page);
   let lastBar = '2000-01-03';
-  await page.route('**/functions/v1/theme-tracker', route => route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ts: Date.now(), lastBar, indices: [{ name: 'S&P 500', ticker: 'SPY', today: 0.6, w1: 1, m1: 1, m3: 1, ytd: 1 }], themes: [{ name: 'Tech', ticker: 'XLK', today: 1, w1: 1, m1: 1, m3: 1, ytd: 1 }] }) }));
+  await page.route('**/functions/v1/theme-tracker**', route => route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ts: Date.now(), lastBar, indices: [{ name: 'S&P 500', ticker: 'SPY', today: 0.6, w1: 1, m1: 1, m3: 1, ytd: 1 }], themes: [{ name: 'Tech', ticker: 'XLK', today: 1, w1: 1, m1: 1, m3: 1, ytd: 1 }] }) }));
   await page.evaluate(() => switchTab('themes'));
   await page.waitForFunction(() => document.querySelector('#tt-grid .tt-row'));
   assert.equal(await page.locator('#tt-session-note').isVisible(), true, 'stale session must be announced');
@@ -1192,4 +1192,54 @@ test('login is a real form and remembers the email only when asked', async t => 
   await page.reload();
   await page.waitForLoadState('networkidle');
   assert.equal(await email.inputValue(), '');
+});
+
+test('startup asks for what it can together, and still reads no trades before access is confirmed', async t => {
+  const page = await open(t);
+  await page.evaluate(() => {
+    const seen = window.__seen = [], from = _sb.from, rpc = _sb.rpc;
+    const until = async name => { for (let i = 0; i < 100 && !seen.includes(name); i++) await new Promise(r => setTimeout(r, 20)); };
+    _sb.from = table => {
+      const q = from(table), then = q.then;
+      q.then = (ok, no) => {
+        seen.push(table);
+        const wait = table === 'user_settings' ? until('broker_secrets_present') : Promise.resolve();
+        return wait.then(() => { seen.push(table + ' answered'); return new Promise((a, b) => then.call(q, a, b)); }).then(ok, no);
+      };
+      return q;
+    };
+    _sb.rpc = async (name, params) => {
+      seen.push(name);
+      if (name === 'journal_access_allowed') { await until('legal_acceptances'); window.__beforeAccess = [...seen]; }
+      return rpc(name, params);
+    };
+  });
+  await login(page);
+  assert.deepEqual(await page.evaluate(() => __beforeAccess.filter(n => !n.endsWith('answered')).sort()), ['journal_access_allowed', 'legal_acceptances']);
+  const seen = await page.evaluate(() => __seen);
+  assert.ok(seen.includes('user_settings answered') && seen.indexOf('broker_secrets_present') < seen.indexOf('user_settings answered'), 'broker flags do not wait for the settings answer');
+});
+
+test('database-heavy functions run next to the database, broker functions stay where they are', async t => {
+  const page = await open(t); await login(page);
+  const urls = [];
+  page.on('request', r => { if (r.url().includes('/functions/v1/')) urls.push(r.url()); });
+  await page.evaluate(() => Promise.all(['finnhub?path=quote&symbols=A', 'theme-tracker', 'bybit', 'ibkr?action=send'].map(p => fetch(SUPABASE_URL + '/functions/v1/' + p).catch(() => {}))));
+  const region = 'forceFunctionRegion=ap-northeast-1', asked = urls.map(u => u.split('/functions/v1/')[1]);
+  for (const want of ['finnhub?path=quote&symbols=A&' + region, 'theme-tracker?' + region, 'bybit', 'ibkr?action=send']) assert.ok(asked.includes(want), want + ' in ' + asked);
+});
+
+test('overview figures are painted before the cumulative chart is built, once per burst of renders', async t => {
+  const page = await open(t); await login(page);
+  const drawn = await page.evaluate(async () => {
+    const real = renderCumChart; let calls = 0;
+    await new Promise(r => setTimeout(r, 200));
+    renderCumChart = trades => { calls++; return real(trades); };
+    renderOverview(); renderOverview();
+    const atOnce = calls;
+    await new Promise(r => setTimeout(r, 300));
+    renderCumChart = real;
+    return [atOnce, calls];
+  });
+  assert.deepEqual(drawn, [0, 1]);
 });

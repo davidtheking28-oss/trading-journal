@@ -2717,10 +2717,13 @@ let _userSettings = {};
 
 async function loadUserSettings() {
   if (!_currentUser) return;
-  const { data } = await _sb.from('user_settings')
-    .select('finnhub_key, fmp_key, av_key, flex_query_id, flex_confirm_query_id, portfolio_total, onboarding_done, order_id_notice_seen')
-    .eq('user_id', _currentUser.id)
-    .single();
+  const [{ data }, { data: _bp }] = await Promise.all([
+    _sb.from('user_settings')
+      .select('finnhub_key, fmp_key, av_key, flex_query_id, flex_confirm_query_id, portfolio_total, onboarding_done, order_id_notice_seen')
+      .eq('user_id', _currentUser.id)
+      .single(),
+    _sb.rpc('broker_secrets_present'),
+  ]);
   _userSettings = data || {};
   // Onboarding-done lives on the server so it follows the user across devices /
   // cleared caches. Mirror it into localStorage, which the intro checks read.
@@ -2739,7 +2742,6 @@ async function loadUserSettings() {
   }
   // Broker credentials live in Vault and are never sent to the browser — the
   // field shows that one is stored, not what it is.
-  const { data: _bp } = await _sb.rpc('broker_secrets_present');
   _userSettings.flex_token       = _bp?.flex_token       ? true : false;
   _userSettings.bybit_api_key    = _bp?.bybit_api_key    ? true : false;
   _userSettings.bybit_api_secret = _bp?.bybit_api_secret ? true : false;
@@ -3744,6 +3746,7 @@ async function loadCryptoFearGreed() {
   _cfgTimer = setTimeout(loadCryptoFearGreed, 24 * 60 * 60 * 1000);
 }
 
+let _cumChartFrame = 0;
 function renderOverview() {
   const now = new Date();
   const om = document.getElementById('ov-month');
@@ -3845,7 +3848,10 @@ function renderOverview() {
   calendarNav.overview = { year: year ? +year : now.getFullYear(), month: month ? +month : now.getMonth()+1 };
   renderCalendar('all');
 
-  renderCumChart(trades);
+  // Building the chart is most of this function's time on a phone; the figures and
+  // the calendar are painted first.
+  cancelAnimationFrame(_cumChartFrame);
+  _cumChartFrame = requestAnimationFrame(() => setTimeout(() => renderCumChart(trades)));
 
   // Live P&L refresh
   if (_ovLiveTimer) clearInterval(_ovLiveTimer);
