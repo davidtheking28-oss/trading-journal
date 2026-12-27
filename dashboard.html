@@ -7351,26 +7351,30 @@ html[data-theme="light"] #app .num-green, html[data-theme="light"] #app .donut-s
       <button id="auth-tab-register" onclick="authSetMode('register')" style="display:none !important;">הרשמה</button>
     </div>
 
+    <form id="auth-form" onsubmit="event.preventDefault();authSubmit()">
     <div style="display:flex;flex-direction:column;gap:10px;">
       <input id="auth-first" class="form-control" type="text" aria-label="שם פרטי" placeholder="שם פרטי" autocomplete="given-name"
         style="display:none;background:rgba(10,10,10,0.95);border:1px solid rgba(148,163,184,0.12);border-radius:var(--r-md);padding:12px 14px;font-size:14px;color:#f1f5f9;"
-        onkeydown="if(event.key==='Enter')document.getElementById('auth-email').focus()">
+        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('auth-email').focus()}">
       <div class="auth-input-wrap">
-      <input id="auth-email" class="form-control" type="email" aria-label="אימייל" placeholder="אימייל" autocomplete="email"
+      <input id="auth-email" class="form-control" type="email" name="email" aria-label="אימייל" placeholder="אימייל" autocomplete="email"
         style="background:rgba(10,10,10,0.95);border:1px solid rgba(148,163,184,0.12);border-radius:var(--r-md);padding:12px 14px;font-size:14px;color:#f1f5f9;width:100%;"
-        onkeydown="if(event.key==='Enter')document.getElementById('auth-pass').focus()">
+        onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('auth-pass').focus()}">
       <span class="auth-input-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z" opacity="0"/><path d="M22 6l-10 7L2 6"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg></span>
       </div>
       <div class="auth-input-wrap">
-      <input id="auth-pass" class="form-control" type="password" aria-label="סיסמה" placeholder="סיסמה (מינ׳ 8 תווים)"
+      <input id="auth-pass" name="password" class="form-control" type="password" aria-label="סיסמה" placeholder="סיסמה (מינ׳ 8 תווים)"
         style="background:rgba(10,10,10,0.95);border:1px solid rgba(148,163,184,0.12);border-radius:var(--r-md);padding:12px 14px;font-size:14px;color:#f1f5f9;width:100%;"
         autocomplete="current-password"
-        oninput="authPasswordStrength(this.value)"
-        onkeydown="if(event.key==='Enter')authSubmit()">
+        oninput="authPasswordStrength(this.value)">
       <span class="auth-input-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
       </div>
-      <div style="text-align:right;margin-top:-4px;">
-        <button onclick="authForgotPassword()" id="auth-forgot-btn"
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:-4px;">
+        <label style="display:flex;align-items:center;gap:6px;min-height:24px;font-size:12px;color:var(--text3);cursor:pointer;">
+          <input id="auth-remember" type="checkbox" checked style="margin:0;cursor:pointer;accent-color:var(--accent);">
+          <span data-i18n="auth_remember">זכור אותי</span>
+        </label>
+        <button type="button" onclick="authForgotPassword()" id="auth-forgot-btn"
           style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;text-decoration:underline;font-family:inherit;transition:color .15s;padding:0;">
           שכחתי סיסמה
         </button>
@@ -7382,8 +7386,7 @@ html[data-theme="light"] #app .num-green, html[data-theme="light"] #app .donut-s
         <div id="auth-strength-txt" style="font-size:11px;text-align:right;margin-top:3px;"></div>
       </div>
       <input id="auth-pass2" class="form-control" type="password" placeholder="אימות סיסמה"
-        style="display:none;background:rgba(10,10,10,0.95);border:1px solid rgba(148,163,184,0.12);border-radius:var(--r-md);padding:12px 14px;font-size:14px;color:#f1f5f9;" autocomplete="new-password"
-        onkeydown="if(event.key==='Enter')authSubmit()">
+        style="display:none;background:rgba(10,10,10,0.95);border:1px solid rgba(148,163,184,0.12);border-radius:var(--r-md);padding:12px 14px;font-size:14px;color:#f1f5f9;" autocomplete="new-password">
       <label id="auth-consent-row" style="display:none;align-items:flex-start;gap:8px;margin-top:4px;font-size:12px;color:var(--text3);line-height:1.5;cursor:pointer;">
         <input id="auth-consent" type="checkbox" style="margin-top:2px;flex-shrink:0;cursor:pointer;accent-color:var(--accent);">
         <span id="auth-consent-text"><span data-i18n="auth_legal_intro">אני בן/בת 18 לפחות, מסכים/ה ל</span> <a href="terms.html" id="auth-consent-terms-link" data-i18n="auth_legal_terms" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent);text-decoration:underline;">תנאי השימוש</a> <span data-i18n="auth_legal_read">וקראתי את</span> <a href="privacy.html" id="auth-consent-privacy-link" data-i18n="auth_legal_privacy" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent);text-decoration:underline;">מדיניות הפרטיות</a>. <span data-i18n="auth_legal_scope">האישור אינו הסכמה לדיוור שיווקי או לחיוב.</span></span>
@@ -7393,10 +7396,11 @@ html[data-theme="light"] #app .num-green, html[data-theme="light"] #app .donut-s
 
     <div id="auth-msg" style="display:none;margin-top:12px;padding:10px 12px;border-radius:var(--r-md);font-size:13px;text-align:center;"></div>
 
-    <button onclick="authSubmit()" id="auth-submit-btn" class="auth-pill-btn"
+    <button type="submit" id="auth-submit-btn" class="auth-pill-btn"
       style="width:100%;margin-top:14px;padding:13px;background:linear-gradient(135deg,#2f6fed,#4f9eff);color:#fff;border:none;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:0.1px;font-family:inherit;box-shadow:0 4px 20px rgba(79,158,255,0.35);transition: background-color .2s, border-color .2s, color .2s, opacity .2s, transform .2s, box-shadow .2s;">
       כניסה
     </button>
+    </form>
 
     <p style="text-align:center;font-size:13px;color:var(--text3);">היומן פתוח למשתמשים קיימים בלבד · Existing members only</p>
     <div id="auth-switch-to-register" style="display:none;text-align:center;margin-top:14px;font-size:13px;color:var(--text3);">

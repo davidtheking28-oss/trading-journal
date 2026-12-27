@@ -247,6 +247,7 @@ async function authSubmit() {
     } else {
       const { data, error } = await _sb.auth.signInWithPassword({ email, password: pass });
       if (error) throw error;
+      _lsSet('tj-remember-email', document.getElementById('auth-remember').checked ? email : '');
       await _onAuthSuccess(data.user);
     }
   } catch (e) {

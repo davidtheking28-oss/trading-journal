@@ -1166,3 +1166,30 @@ test('bottom navigation is removed and narrow screens retain top navigation and 
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
  }
 });
+
+test('login is a real form and remembers the email only when asked', async t => {
+  const page = await open(t);
+  const email = page.locator('#auth-email'), remember = page.locator('#auth-remember');
+  assert.equal(await page.locator('#auth-form #auth-email[name=email]').count(), 1);
+  assert.equal(await page.locator('#auth-form #auth-pass[name=password][autocomplete=current-password]').count(), 1);
+  assert.equal(await remember.isChecked(), true);
+  await email.fill('a@example.test');
+  await email.press('Enter');
+  assert.equal(await page.locator('#auth-pass').evaluate(el => el === document.activeElement), true);
+  await page.locator('#auth-pass').fill('test-password');
+  await page.locator('#auth-pass').press('Enter');
+  await page.locator('#auth-overlay').waitFor({ state: 'hidden' });
+  await page.evaluate(() => sessionStorage.removeItem('test-user'));
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await email.inputValue(), 'a@example.test');
+  assert.equal(await page.locator('#auth-pass').inputValue(), '');
+  await remember.uncheck();
+  await page.locator('#auth-pass').fill('test-password');
+  await page.locator('#auth-submit-btn').click();
+  await page.locator('#auth-overlay').waitFor({ state: 'hidden' });
+  await page.evaluate(() => sessionStorage.removeItem('test-user'));
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await email.inputValue(), '');
+});

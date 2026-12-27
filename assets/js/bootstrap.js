@@ -14,6 +14,8 @@
 
   authSetMode(new URLSearchParams(location.search).get('mode')==='register'?'register':'login');
 
+  document.getElementById('auth-email').value = _lsGet('tj-remember-email') || '';
+
   // Always-on initializations (don't need auth)
   qaInit();
   initTabletTableHints();
