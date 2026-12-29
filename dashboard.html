@@ -50,6 +50,7 @@
            object-src  'none';
            frame-src   https://davidtheking28-oss.github.io;
            upgrade-insecure-requests;">
+<script>(function(){if(window.top===window.self)return;try{if(window.top.location.origin===location.origin)return}catch(e){}document.documentElement.style.display='none';try{window.top.location=window.self.location}catch(e){}})();</script>
 <!-- Referrer Policy: לא לדלוף URL בבקשות -->
 <meta name="referrer" content="no-referrer">
 <!-- Permissions Policy: חסימת גישה לחומרה ומיקום -->
@@ -7613,7 +7614,7 @@ html[data-theme="light"] #app .num-green, html[data-theme="light"] #app .donut-s
   maybeStart();
 
   function startScene() {
-  import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js').then(function (THREE) {
+  import('./assets/vendor/three-0.160.0.module.min.js').then(function (THREE) {
     var scene = new THREE.Scene();
     var camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
     camera.position.set(0, 0, 10);
